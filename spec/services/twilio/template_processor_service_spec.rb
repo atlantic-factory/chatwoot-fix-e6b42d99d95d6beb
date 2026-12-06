@@ -522,6 +522,39 @@ RSpec.describe Twilio::TemplateProcessorService do
       end
     end
 
+    context 'with unsubmitted twilio/pay template' do
+      let(:template_params) do
+        {
+          'name' => 'pix_payment',
+          'language' => 'pt_BR',
+          'processed_params' => { '1' => 'ABC123' }
+        }
+      end
+
+      before do
+        pay_template = {
+          'content_sid' => 'HX_PAY',
+          'friendly_name' => 'pix_payment',
+          'language' => 'pt_BR',
+          'status' => 'unsubmitted',
+          'template_type' => 'text',
+          'variables' => { '1' => 'code' },
+          'body' => nil,
+          'types' => { 'twilio/pay' => { 'body' => 'Pay with Pix: {{1}}' } }
+        }
+        updated_templates = content_templates['templates'] + [pay_template]
+        twilio_channel.update!(
+          content_templates: { 'templates' => updated_templates }
+        )
+      end
+
+      it 'finds the session-only template without approval' do
+        content_sid, content_variables = processor_service.call
+        expect(content_sid).to eq('HX_PAY')
+        expect(content_variables).to eq({ '1' => 'ABC123' })
+      end
+    end
+
     context 'with unknown template type' do
       let(:template_params) do
         {

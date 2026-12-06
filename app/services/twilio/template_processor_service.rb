@@ -1,4 +1,6 @@
 class Twilio::TemplateProcessorService
+  SESSION_ONLY_CONTENT_TYPES = %w[twilio/pay].freeze
+
   pattr_initialize [:channel!, :template_params, :message]
 
   def call
@@ -17,8 +19,14 @@ class Twilio::TemplateProcessorService
     channel.content_templates&.dig('templates')&.find do |template|
       template['friendly_name'] == template_params['name'] &&
         template['language'] == (template_params['language'] || 'en') &&
-        template['status'] == 'approved'
+        (template['status'] == 'approved' || session_only_template?(template))
     end
+  end
+
+  # Twilio never allows these content types to be submitted for WhatsApp approval,
+  # so they stay unsubmitted and can only be sent inside an open session.
+  def session_only_template?(template)
+    template['types'].is_a?(Hash) && template['types'].keys.intersect?(SESSION_ONLY_CONTENT_TYPES)
   end
 
   def build_content_variables(template)
