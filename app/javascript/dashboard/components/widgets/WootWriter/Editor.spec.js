@@ -93,6 +93,17 @@ const editorPaste = (files, text = '') => {
   view.someProp('handleDOMEvents', handlers => handlers.paste?.(view, event));
 };
 
+// Fires a native paste carrying only plain text, as a text expander or a
+// plain-text source does, so ProseMirror's own paste handling runs.
+const pastePlainText = text => {
+  const event = new Event('paste', { bubbles: true, cancelable: true });
+  event.clipboardData = {
+    files: [],
+    getData: type => (type === 'text/plain' ? text : ''),
+  };
+  view.dom.dispatchEvent(event);
+};
+
 const editorDrop = files => {
   const event = { dataTransfer: { files }, preventDefault: vi.fn() };
   view.someProp('handleDOMEvents', handlers => handlers.drop?.(view, event));
@@ -156,6 +167,31 @@ describe('Editor', () => {
       await flushPromises();
 
       expect(uploadFile).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('pasting multi-line plain text', () => {
+    it('keeps single newlines as line breaks and blank lines as paragraph breaks', () => {
+      mountEditor({ props: { modelValue: '' } });
+
+      pastePlainText(
+        'Block A line 1\nBlock A line 2\n\nBlock B line 1\nBlock B line 2'
+      );
+
+      expect(lastContent()).toBe(
+        'Block A line 1\\\nBlock A line 2\n\nBlock B line 1\\\nBlock B line 2'
+      );
+    });
+
+    it('continues the line at the cursor and keeps every extra blank line', () => {
+      mountEditor({ props: { modelValue: 'Hello' } });
+      view.dispatch(
+        view.state.tr.setSelection(Selection.atEnd(view.state.doc))
+      );
+
+      pastePlainText(' there\r\nSecond line\r\n\r\n\r\nNew block');
+
+      expect(lastContent()).toBe('Hello there\\\nSecond line\n\n\\\nNew block');
     });
   });
 

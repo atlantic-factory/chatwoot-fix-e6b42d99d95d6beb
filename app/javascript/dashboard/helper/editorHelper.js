@@ -404,6 +404,43 @@ export const findNodeToInsertImage = (editorState, fileUrl) => {
 };
 
 /**
+ * ProseMirror `clipboardTextParser` that pastes plain text the way it would be
+ * typed: a single newline becomes a line break (Shift+Enter) and a blank line
+ * starts a new paragraph, with each further blank line kept as an empty one.
+ * ProseMirror's default makes every line a paragraph and drops blank lines.
+ *
+ * @param {string} text - The pasted plain text
+ * @param {ResolvedPos} $context - Position the text is pasted at
+ * @param {boolean} plainText - Whether the paste was forced to plain text
+ * @param {EditorView} view - The editor view
+ * @returns {Slice} - The paragraphs, open at both ends
+ */
+export const parsePlainTextPaste = (text, $context, plainText, view) => {
+  const { schema } = view.state;
+  const marks = $context.marks();
+  const toParagraph = block =>
+    schema.nodes.paragraph.create(
+      null,
+      block
+        .split('\n')
+        .flatMap((line, index) => [
+          ...(index ? [schema.nodes.hard_break.create()] : []),
+          ...(line ? [schema.text(line, marks)] : []),
+        ])
+    );
+  // A run of n newlines closes the paragraph and leaves n - 2 empty ones.
+  const blocks = text
+    .replace(/\r\n?/g, '\n')
+    .split(/(\n{2,})/)
+    .flatMap((part, index) =>
+      index % 2 ? Array(part.length - 2).fill('') : part
+    );
+  const doc = schema.topNodeType.create(null, blocks.map(toParagraph));
+  // Open into the first and last paragraphs so they join the text at the cursor.
+  return doc.slice(1, doc.content.size - 1);
+};
+
+/**
  * Strips unsupported markdown formatting from content based on the editor schema.
  * This ensures canned responses with rich formatting can be inserted into channels
  * that don't support certain formatting (e.g., API channels don't support bold).
