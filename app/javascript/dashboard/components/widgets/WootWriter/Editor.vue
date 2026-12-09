@@ -56,6 +56,7 @@ import {
   findNodeToInsertImage,
   getContentNode,
   insertAtCursor,
+  parsePlainTextPaste,
   removeSignature as removeSignatureHelper,
   scrollCursorIntoView,
   getFormattingForEditor,
@@ -877,6 +878,7 @@ function createEditorView() {
     nodeViews: {
       image: imageResizeView,
     },
+    clipboardTextParser: parsePlainTextPaste,
     dispatchTransaction: tx => {
       state = state.apply(tx);
       editorView.updateState(state);
